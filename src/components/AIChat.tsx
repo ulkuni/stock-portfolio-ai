@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { GoogleGenAI } from '@google/genai';
-import { Send, Bot, User, AlertCircle } from 'lucide-react';
+import { Send, Bot, User, AlertCircle, Sparkles } from 'lucide-react';
 
 interface ChatMessage {
   id: string;
@@ -59,20 +59,17 @@ ${portfolioContext}
 
 답변은 너무 길지 않게 핵심만 정리하고, 알아보기 쉽게 작성해 주세요.`;
 
-      // 과거 기록 중 '오류 메시지'로 뜬 항목은 제외하고 순수 대화만 전달
       const validMessages = messages.slice(1).filter(m => !m.content.startsWith('오류가 발생했습니다'));
       const chatContents = validMessages.map(m => ({
         role: m.role,
         parts: [{ text: m.content }]
       }));
-      // 새 사용자 메시지 추가
       chatContents.push({ role: 'user', parts: [{ text: unparsedInput }] });
 
       let response;
       let attempt = 0;
       const maxRetries = 3;
 
-      // 구글 서버 일시적 과부하(503) 시 최대 3번까지 재시도
       while (attempt < maxRetries) {
         try {
           response = await ai.models.generateContent({
@@ -82,14 +79,13 @@ ${portfolioContext}
               systemInstruction: systemPrompt
             }
           });
-          break; // 성공하면 루프 탈출
+          break;
         } catch (apiError: any) {
           if (apiError.message?.includes('503') && attempt < maxRetries - 1) {
             attempt++;
-            // 재시도 요청을 위해 1초~2초 대기
             await new Promise(resolve => setTimeout(resolve, 1500 * attempt));
           } else {
-            throw apiError; // 503 이외의 에어나 재시도 초과 시 에러 처리
+            throw apiError;
           }
         }
       }
@@ -101,7 +97,7 @@ ${portfolioContext}
       const modelMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'model',
-        content: response.text || '죄송합니다. 응답을 생성하지 못했습니다.',
+        content: response?.text || '죄송합니다. 응답을 생성하지 못했습니다.',
       };
       
       setMessages((prev) => [...prev, modelMessage]);
@@ -120,42 +116,53 @@ ${portfolioContext}
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col h-full min-h-[500px]">
-      <div className="p-4 border-b border-slate-200 bg-slate-50">
-        <h2 className="text-lg font-bold flex items-center gap-2">
-          <Bot className="w-5 h-5 text-emerald-600" />
-          AI 투자 상담소
+    <div className="flex flex-col h-full bg-slate-900/20">
+      <div className="p-4 border-b border-white/5 bg-slate-900/40 backdrop-blur-md relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
+        <h2 className="text-base font-semibold flex items-center gap-2 text-slate-100">
+          <Sparkles className="w-4 h-4 text-indigo-400" />
+          AI 컨설턴트
         </h2>
         {!apiKey && (
-          <div className="mt-2 text-xs bg-amber-50 text-amber-600 flex items-center gap-1 p-2 rounded border border-amber-200">
-            <AlertCircle className="w-4 h-4" /> API 키를 입력해야 상담이 가능합니다.
+          <div className="mt-2 text-xs bg-rose-500/10 text-rose-300 flex items-center gap-1.5 p-2 rounded-lg border border-rose-500/20 shadow-inner">
+            <AlertCircle className="w-4 h-4" /> API 키를 입력해야 상담이 가능합니다
           </div>
         )}
       </div>
       
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 space-y-5">
         {messages.map((msg) => (
           <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`flex gap-3 max-w-[85%] ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${msg.role === 'user' ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'}`}>
-                {msg.role === 'user' ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
-              </div>
-              <div className={`p-3 rounded-2xl whitespace-pre-wrap text-sm leading-relaxed ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-slate-100 text-slate-800 rounded-tl-none border border-slate-200'}`}>
+               {msg.role === 'user' ? (
+                <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                  <User className="w-4 h-4" />
+                </div>
+               ) : (
+                <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/20">
+                  <Bot className="w-4 h-4" />
+                </div>
+               )}
+              <div className={`p-3.5 rounded-2xl whitespace-pre-wrap text-sm leading-relaxed ${
+                msg.role === 'user' 
+                  ? 'bg-indigo-500 text-white rounded-tr-sm shadow-md shadow-indigo-500/10' 
+                  : 'bg-slate-800/80 text-slate-300 rounded-tl-sm border border-white/5 shadow-lg shadow-black/20 backdrop-blur-md'
+              }`}>
                 {msg.content}
               </div>
             </div>
           </div>
         ))}
         {isLoading && (
-          <div className="flex justify-start">
+          <div className="flex justify-start animate-pulse">
             <div className="flex gap-3 max-w-[85%]">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                <Bot className="w-5 h-5" />
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center flex-shrink-0">
+                <Bot className="w-4 h-4" />
               </div>
-              <div className="p-3 rounded-2xl bg-slate-100 border border-slate-200 text-slate-500 text-sm rounded-tl-none flex items-center gap-1">
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+              <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-white/5 rounded-tl-sm flex items-center gap-1.5 h-12 shadow-lg">
+                <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
               </div>
             </div>
           </div>
@@ -163,25 +170,23 @@ ${portfolioContext}
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="p-4 border-t border-slate-200 bg-white">
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder={apiKey ? "무엇이든 물어보세요..." : "API 키를 먼저 입력해주세요"}
-            disabled={!apiKey || isLoading}
-            className="flex-1 p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-50 disabled:text-slate-400 transition"
-          />
-          <button
-            onClick={handleSend}
-            disabled={!input.trim() || !apiKey || isLoading}
-            className="p-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:bg-slate-300 flex-shrink-0"
-          >
-            <Send className="w-5 h-5" />
-          </button>
-        </div>
+      <div className="p-4 border-t border-white/5 bg-slate-900/40 backdrop-blur-md relative z-10 flex gap-2">
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+          placeholder={apiKey ? "무엇이든 물어보세요..." : "API 키를 먼저 입력해주세요"}
+          disabled={!apiKey || isLoading}
+          className="flex-1 px-4 py-2.5 glass-input rounded-xl text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+        />
+        <button
+          onClick={handleSend}
+          disabled={!input.trim() || !apiKey || isLoading}
+          className="p-2.5 glass-button rounded-xl flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+        >
+          <Send className="w-5 h-5" />
+        </button>
       </div>
     </div>
   );
